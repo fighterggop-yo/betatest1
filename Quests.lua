@@ -227,9 +227,20 @@ return function(Context)
     end
 
     local function GiverPosition(Model)
+        -- A name match does not prove the class: reading .Position off a Folder
+        -- raises "Position is not a valid member of Folder", and this runs
+        -- outside a pcall from the 2s scan loop.
         local Part = Model.PrimaryPart
-            or Model:FindFirstChild("HumanoidRootPart")
-            or Model:FindFirstChild("Head")
+        if not (Part and Part:IsA("BasePart")) then
+            Part = nil
+        end
+        if not Part then
+            local Named = Model:FindFirstChild("HumanoidRootPart")
+                or Model:FindFirstChild("Head")
+            if Named and Named:IsA("BasePart") then
+                Part = Named
+            end
+        end
         if not Part then
             for _, Child in ipairs(Model:GetChildren()) do
                 if Child:IsA("BasePart") then
@@ -392,7 +403,10 @@ return function(Context)
             TakeStatus.Text = "No quest giver found"
             return
         end
-        if not CommF or type(CommF.InvokeServer) ~= "function" then
+        -- No type(CommF.InvokeServer) probe here: Roblox raises for a member
+        -- the class does not have, which would kill this click handler. The
+        -- call below is already wrapped in pcall and reports the real error.
+        if not CommF then
             TakeStatus.Text = "CommF is unavailable"
             return
         end

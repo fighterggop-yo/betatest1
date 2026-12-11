@@ -181,19 +181,20 @@ return function(Context)
 
     -- Context.RegisterAttack is an Instance in this build, but callers may pass
     -- a plain function; support both and never throw into the loop.
+    --
+    -- Do not probe Remote.FireServer with type(): Roblox raises for a member a
+    -- class does not have ("FireServer is not a valid member of Folder")
+    -- instead of returning nil. Just attempt the call and let pcall decide.
     local function FireRemote(Remote, ...)
         if not Remote then
             return false
         end
         if type(Remote) == "function" then
-            local Ok = pcall(Remote, ...)
-            return Ok
+            return (pcall(Remote, ...))
         end
-        if type(Remote.FireServer) == "function" then
-            local Ok = pcall(Remote.FireServer, Remote, ...)
-            return Ok
-        end
-        return false
+        return (pcall(function(...)
+            return Remote:FireServer(...)
+        end, ...))
     end
 
     local function SwingAt(Model, Part)

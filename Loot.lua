@@ -184,8 +184,25 @@ return function(Context)
         return false
     end
 
+    -- Shallow on purpose: FindFirstChildWhichIsA(..., TRUE) recursively walks
+    -- the whole subtree, so a top-level Map folder cost a full-map walk per
+    -- candidate on every scan. Real chests carry the prompt on themselves or
+    -- one level down, so two levels finds them without touching the map.
     local function PromptText(Instance)
-        local Prompt = Instance:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local Prompt = Instance:FindFirstChildWhichIsA("ProximityPrompt")
+        if not Prompt then
+            local Class = Instance.ClassName
+            if Class == "Model" or Class == "Folder" then
+                local Children = Instance:GetChildren()
+                for Index = 1, #Children do
+                    local Found = Children[Index]:FindFirstChildWhichIsA("ProximityPrompt")
+                    if Found then
+                        Prompt = Found
+                        break
+                    end
+                end
+            end
+        end
         if not Prompt then
             return nil
         end

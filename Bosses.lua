@@ -218,16 +218,23 @@ return function(Context)
 
             local Enemy = Children[Index]
             if Enemy:IsA("Model") and IsBoss(Enemy) then
+                -- Verify the class before reading .Position; a same-named
+                -- Folder would otherwise throw and blank the whole boss list.
                 local EnemyRoot = Enemy:FindFirstChild("HumanoidRootPart")
+                if not (EnemyRoot and EnemyRoot:IsA("BasePart")) then
+                    local Primary = Enemy.PrimaryPart
+                    EnemyRoot = (Primary and Primary:IsA("BasePart")) and Primary or nil
+                end
                 if EnemyRoot then
                     local Humanoid = Enemy:FindFirstChildOfClass("Humanoid")
+                    local RootPosition = EnemyRoot.Position
                     Found[#Found + 1] = {
                         Model = Enemy,
                         Name = Enemy.Name,
                         Health = Humanoid and Humanoid.Health or 0,
                         MaxHealth = Humanoid and Humanoid.MaxHealth or 0,
-                        Position = EnemyRoot.Position,
-                        Distance = Origin and (EnemyRoot.Position - Origin).Magnitude or 0,
+                        Position = RootPosition,
+                        Distance = Origin and (RootPosition - Origin).Magnitude or 0,
                     }
                 end
             end

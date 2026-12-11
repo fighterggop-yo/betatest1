@@ -137,7 +137,16 @@ return function(Context)
     end
 
     local function RemoteReady()
-        return CommF ~= nil and type(CommF.InvokeServer) == "function"
+        if CommF == nil then
+            return false
+        end
+        -- Never probe an Instance member with type(): Roblox raises for a
+        -- member the class does not have rather than returning nil. Ask the
+        -- class instead, inside pcall so a non-Instance cannot throw either.
+        local Ok, IsFunction = pcall(function()
+            return CommF:IsA("RemoteFunction")
+        end)
+        return Ok and IsFunction == true
     end
 
     local function Invoke(Action, ...)

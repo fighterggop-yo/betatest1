@@ -1262,6 +1262,7 @@ return function(Context)
         -- guaranteed to be a slider - a stale reference from a torn-down page
         -- would otherwise throw on every pointer move.
         if ActiveSlider
+            and type(ActiveSlider) == "table"
             and type(ActiveSlider.SetFromX) == "function"
             and IsPointerMove(Input)
         then
