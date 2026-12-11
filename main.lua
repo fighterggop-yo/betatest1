@@ -23,7 +23,7 @@ local Env = (type(getgenv) == "function" and getgenv()) or _G
 --    layouts work and a stale Brand.lua cannot break the URLs.
 
 local BOOTSTRAP_NAME = "OPINTHECHAT"
-local REPO = "fighterggop-yo/opinthechat"
+local REPO = "fighterggop-yo/betatest1"
 local BRANCH = "main"
 local MODULE_BUILD = "20261211-1"
 
