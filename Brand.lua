@@ -10,7 +10,7 @@ return {
     SettingsFile = "OPINTHECHAT_Settings.json",
     LegacySettingsFile = "MyBloxFruitScript_Settings.json", -- migrated on first run
     EnvPrefix = "OPINTHECHAT",       -- getgenv() key prefix (keeps reloads separate)
-     Repo = "fighterggop-yo/opinthechat", -- raw.githubusercontent.com/<Repo>/<Branch>
+      Repo = "fighterggop-yo/betatest1", -- raw.githubusercontent.com/<Repo>/<Branch>
     Branch = "main",
     Build = "20261211-1",
 }
