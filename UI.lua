@@ -35,14 +35,32 @@ return function(Context)
             if self.Destroyed or Thing == nil then
                 return Thing
             end
+
             local Kind = type(Thing)
             if Kind == "table" or Kind == "userdata" then
-                if type(Thing.Disconnect) == "function" then
+                -- typeof() separates a connection from an Instance safely.
+                -- Probing `.Disconnect` on an Instance raises in Roblox, so it
+                -- is only used as a fallback outside the game.
+                local IsConnection = false
+                local Ok, TypeName = pcall(function()
+                    return typeof(Thing)
+                end)
+                if Ok and TypeName ~= nil then
+                    IsConnection = TypeName == "RBXScriptConnection"
+                else
+                    local Probed, HasDisconnect = pcall(function()
+                        return type(Thing.Disconnect) == "function"
+                    end)
+                    IsConnection = Probed and HasDisconnect
+                end
+
+                if IsConnection then
                     self.Connections[#self.Connections + 1] = Thing
                 else
                     self.Instances[#self.Instances + 1] = Thing
                 end
             end
+
             return Thing
         end
 
@@ -141,7 +159,11 @@ return function(Context)
         for Property, Value in pairs(Properties) do
             Object[Property] = Value
         end
-        Object.Parent = Parent
+        -- Assigning Parent = nil does not raise, so a missing parent used to
+        -- build a whole window that was never shown. Guard it here once.
+        if Parent then
+            Object.Parent = Parent
+        end
         return Object
     end
 
@@ -186,12 +208,27 @@ return function(Context)
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
     }, nil)
 
-    local ParentSuccess = pcall(function()
+    -- gethui() is the safe home on most executors, but it can be missing or
+    -- blocked while CoreGui is too. Parent = nil does not raise, so check the
+    -- result rather than trusting pcall: an unparented ScreenGui is invisible
+    -- and looks exactly like "the script never started".
+    local ParentSuccess = GuiParent ~= nil and pcall(function()
         ScreenGui.Parent = GuiParent
     end)
 
-    if not ParentSuccess then
-        ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    if not ParentSuccess or ScreenGui.Parent == nil then
+        local PlayerGui = LocalPlayer
+            and (LocalPlayer:FindFirstChild("PlayerGui")
+                or LocalPlayer:WaitForChild("PlayerGui", 10))
+        if PlayerGui then
+            ScreenGui.Parent = PlayerGui
+        end
+    end
+
+    if ScreenGui.Parent == nil then
+        -- Nothing accepted us: say so instead of showing a blank game.
+        error("[OPINTHECHAT] Could not attach the window to CoreGui or PlayerGui. "
+            .. "This executor may block GUI parenting.", 0)
     end
 
     UICache:Track(ScreenGui)
@@ -888,13 +925,15 @@ return function(Context)
             Button.BackgroundTransparency = IsActive and 0 or 1
             Button.BackgroundColor3 = IsActive and Colors.PanelHover or Colors.Panel
 
+            -- .TextColor3 only exists on text classes; reading it from a
+            -- Frame raises. Check the class before touching it.
             local Label = Button:FindFirstChild("Label")
-            if Label then
+            if Label and Label:IsA("TextLabel") then
                 Label.TextColor3 = IsActive and Colors.Text or Colors.Muted
             end
 
             local Highlight = Button:FindFirstChild("Highlight")
-            if Highlight then
+            if Highlight and Highlight:IsA("GuiObject") then
                 Highlight.Visible = IsActive
             end
 
@@ -1020,6 +1059,8 @@ return function(Context)
 
     local function SetActiveTab(Name)
         ActiveTab = Name
+        -- A slider on the page we are leaving must not keep receiving drags.
+        ActiveSlider = nil
         SearchInput.Text = ""
         ApplySearch("")
         RefreshTabs()
@@ -1110,9 +1151,13 @@ return function(Context)
     end
 
     RefreshIdentity()
-    pcall(function()
-        LocalPlayer:GetPropertyChangedSignal("DisplayName"):Connect(RefreshIdentity)
-    end)
+    if LocalPlayer then
+        -- Registered with the cache, so a reload tears this handler down with
+        -- the window. Without this it kept firing into a destroyed tree.
+        pcall(function()
+            KeepConnection(LocalPlayer:GetPropertyChangedSignal("DisplayName"):Connect(RefreshIdentity))
+        end)
+    end
 
     local function SetMinimized(Value)
         local ShouldMinimize = Value == true
@@ -1213,7 +1258,13 @@ return function(Context)
     end)
 
     KeepConnection(UserInputService.InputChanged:Connect(function(Input)
-        if ActiveSlider and IsPointerMove(Input) then
+        -- ActiveSlider comes from the public SetActiveSlider API, so it is not
+        -- guaranteed to be a slider - a stale reference from a torn-down page
+        -- would otherwise throw on every pointer move.
+        if ActiveSlider
+            and type(ActiveSlider.SetFromX) == "function"
+            and IsPointerMove(Input)
+        then
             ActiveSlider.SetFromX(Input.Position.X)
         end
 

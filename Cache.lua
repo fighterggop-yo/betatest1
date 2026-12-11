@@ -8,12 +8,32 @@ return function(Context)
     Cache.__index = Cache
 
     -- RBXScriptConnection exposes Disconnect; Instances expose Destroy.
+    -- typeof() is the only safe way to tell them apart: reading `.Disconnect`
+    -- from an Instance raises "Disconnect is not a valid member of ScreenGui"
+    -- in Roblox, which used to crash the very first Track() call.
     local function Classify(Thing)
         local ThingType = type(Thing)
         if ThingType ~= "table" and ThingType ~= "userdata" then
             return nil
         end
-        if type(Thing.Disconnect) == "function" then
+
+        local Ok, Kind = pcall(function()
+            return typeof(Thing)
+        end)
+
+        if Ok then
+            if Kind == "RBXScriptConnection" then
+                return "connection"
+            elseif Kind == "Instance" then
+                return "instance"
+            end
+        end
+
+        -- Plain Lua / no typeof(): probe the member, but defensively.
+        local Probed, HasDisconnect = pcall(function()
+            return type(Thing.Disconnect) == "function"
+        end)
+        if Probed and HasDisconnect then
             return "connection"
         end
         return "instance"

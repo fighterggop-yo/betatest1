@@ -6,6 +6,32 @@
 -- and stale ones are created or destroyed.
 
 return function(Context)
+
+    -- CoreGui access can be denied by the executor. game:GetService("CoreGui")
+    -- raises there, which used to abort the whole highlight pass inside a pcall
+    -- and leave ESP silently showing nothing. Resolve once, with a fallback.
+    local function ResolveGuiParent()
+        local Ok, Parent = pcall(function()
+            return Context.CoreGui or game:GetService("CoreGui")
+        end)
+        if Ok and Parent then
+            return Parent
+        end
+
+        local Player = Context.LocalPlayer
+            or (game:GetService("Players") and game:GetService("Players").LocalPlayer)
+        if Player then
+            local Gui = Player:FindFirstChild("PlayerGui")
+                or Player:WaitForChild("PlayerGui", 10)
+            if Gui then
+                return Gui
+            end
+        end
+
+        return nil
+    end
+
+    local GuiParent = ResolveGuiParent()
     local UI = Context.UI
     local Create = UI.Create
     local AddCorner = UI.AddCorner
@@ -330,7 +356,7 @@ return function(Context)
                     New.OutlineColor = Info.Color
                     New.OutlineTransparency = 0.1
                     New.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-                    New.Parent = Context.CoreGui or game:GetService("CoreGui")
+                    New.Parent = GuiParent
                     return New
                 end)
                 if OkNew and Highlight then
@@ -361,7 +387,7 @@ return function(Context)
                     Label.TextSize = 12
                     Label.Font = Enum.Font.GothamSemibold
                     Label.Parent = Billboard
-                    Billboard.Parent = Context.CoreGui or game:GetService("CoreGui")
+                    Billboard.Parent = GuiParent
                     return Billboard
                 end)
                 if OkTag and Tag then

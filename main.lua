@@ -4,7 +4,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local CoreGui = game:GetService("CoreGui")
+local CoreGui
+pcall(function()
+    CoreGui = game:GetService("CoreGui")
+end)
 local UserInputService = game:GetService("UserInputService")
 
 local LocalPlayer = Players.LocalPlayer
@@ -18,15 +21,19 @@ local function ShowFatal(Message)
     if FatalShown then
         return
     end
-    FatalShown = true
-
     local Text = tostring(Message)
     pcall(function()
         warn("[OPINTHECHAT] " .. Text)
     end)
 
     local Ok, Screen = pcall(function()
-        local Parent = CoreGui or Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local PlayerGui = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
+        local Parent = PlayerGui or CoreGui
+        local Existing = Parent and Parent:FindFirstChild("OPINTHECHATError")
+        if Existing then
+            Existing:Destroy()
+        end
+
         local Gui = Instance.new("ScreenGui")
         Gui.Name = "OPINTHECHATError"
         Gui.ResetOnSpawn = false
@@ -67,8 +74,10 @@ local function ShowFatal(Message)
         Body.Text = Text
         Body.Parent = Frame
 
-        Gui.Parent = Parent or CoreGui
+        Gui.Parent = Parent
     end)
+
+    FatalShown = Ok
 
     if not Ok then
         -- Last resort: at least leave it in the executor console.
@@ -97,6 +106,11 @@ end
 
 if LocalPlayer == nil then
     ShowFatal("No LocalPlayer yet. Load the script after the game has finished joining.")
+    return
+end
+
+if type(loadstring) ~= "function" then
+    ShowFatal("This executor has no loadstring, so OPINTHECHAT cannot load its modules. Use an executor that supports loadstring, or the single-file build.")
     return
 end
 
@@ -176,6 +190,10 @@ local function MakeBases(Roots, TargetBranch)
 end
 
 local function FetchModule(Name, Bases, IsDataModule)
+    if #Bases == 0 then
+        error("No module hosts configured for " .. Name, 0)
+    end
+
     local Errors = {}
 
     for _, Base in ipairs(Bases) do

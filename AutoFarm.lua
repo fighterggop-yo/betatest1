@@ -207,10 +207,10 @@ return function(Context)
 
         QuestLabel.Text = string.format(
             "Lv. %d+  •  %s\n%s  /  %d",
-            Target.Min,
-            Target.Title,
-            Target.Mob,
-            Target.Count
+            Target.Min or 0,
+            Target.Title or "-",
+            Target.Mob or "-",
+            Target.Count or 0
         )
     end
 
@@ -331,16 +331,31 @@ return function(Context)
         end
     end
 
+    -- Roblox raises when you read a property an Instance does not have, so a
+    -- child found by name is never trusted to be a ValueBase. Blox Fruits has
+    -- retyped these folders before; guard instead of crashing.
+    local function ReadNumberValue(Container, ChildName)
+        local Child = Container and Container:FindFirstChild(ChildName)
+        if Child and Child:IsA("ValueBase") then
+            return tonumber(Child.Value)
+        end
+        return nil
+    end
+
     local function GetLevel()
         local Data = LocalPlayer:FindFirstChild("Data")
-        local Level = Data and Data:FindFirstChild("Level")
-        return Level and tonumber(Level.Value) or nil
+        return ReadNumberValue(Data, "Level")
     end
 
     local function GetQuestFrame()
         local PlayerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
         local MainGui = PlayerGui and PlayerGui:FindFirstChild("Main")
-        return MainGui and MainGui:FindFirstChild("Quest") or nil
+        local Quest = MainGui and MainGui:FindFirstChild("Quest")
+        -- Reading .Visible from a Folder raises, so check the class first.
+        if Quest and Quest:IsA("GuiObject") then
+            return Quest
+        end
+        return nil
     end
 
     local function ReadActiveQuest()

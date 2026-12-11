@@ -6,6 +6,24 @@ return function(Context)
     local EnemyUtils = Context.EnemyUtils
     local RegisterAttack = Context.RegisterAttack
     local RegisterHit = Context.RegisterHit
+
+    -- Calls a remote whether it is a RemoteEvent or a plain function, and never
+    -- raises. Returns false only when the remote is missing or the call failed.
+    local function FireRemote(Remote, ...)
+        if Remote == nil then
+            return false
+        end
+
+        if type(Remote) == "function" then
+            local Ok = pcall(Remote, ...)
+            return Ok
+        end
+
+        local Ok = pcall(function(...)
+            return Remote:FireServer(...)
+        end, ...)
+        return Ok
+    end
     local UserInputService = Context.UserInputService
     local SaveSettings = Context.SaveSettings
 
@@ -483,8 +501,15 @@ return function(Context)
             return
         end
 
-        RegisterAttack:FireServer(0.1)
-        RegisterHit:FireServer(HitBuffer[1][2], HitBuffer)
+        -- These are RemoteEvents on live Blox Fruits, but some executors and
+        -- older builds expose a plain function instead. An unguarded
+        -- :FireServer() on nil or a function raised every cycle and the outer
+        -- pcall swallowed it, so Fast Attack silently never fired.
+        if not FireRemote(RegisterAttack, 0.1) then
+            State.LastError = "RegisterAttack unavailable"
+            return
+        end
+        FireRemote(RegisterHit, HitBuffer[1][2], HitBuffer)
     end
 
     task.spawn(function()

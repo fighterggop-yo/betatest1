@@ -146,19 +146,42 @@ return function(Context)
         local Radius = ScanRadius()
         local Origin = Root.Position
 
+        -- Any throw in here stops the single shared scan loop that feeds kill
+        -- aura, aim assist and triggerbot, so one malformed rig is isolated
+        -- instead of disabling all three.
+        local function ScanOne(Enemy)
+            if not (Enemy:IsA("Model") and Enemy.Parent) then
+                return
+            end
+
+            local Humanoid = Enemy:FindFirstChildOfClass("Humanoid")
+            if not Humanoid or Humanoid.Health <= 0 then
+                return
+            end
+
+            -- A name match does not prove the class: reading .Position from a
+            -- Folder raises "Position is not a valid member of Folder".
+            local EnemyRoot = Enemy:FindFirstChild("HumanoidRootPart")
+            if not (EnemyRoot and EnemyRoot:IsA("BasePart")) then
+                return
+            end
+
+            local Distance = (EnemyRoot.Position - Origin).Magnitude
+            if Distance > Radius then
+                return
+            end
+
+            local Head = Enemy:FindFirstChild("Head")
+            if not (Head and Head:IsA("BasePart")) then
+                Head = nil
+            end
+
+            InsertTarget(Enemy, EnemyRoot, Distance, Head)
+        end
+
         local Children = Container:GetChildren()
         for Index = 1, #Children do
-            local Enemy = Children[Index]
-            if Enemy:IsA("Model") and Enemy.Parent then
-                local Humanoid = Enemy:FindFirstChildOfClass("Humanoid")
-                local EnemyRoot = Enemy:FindFirstChild("HumanoidRootPart")
-                if Humanoid and EnemyRoot and Humanoid.Health > 0 then
-                    local Distance = (EnemyRoot.Position - Origin).Magnitude
-                    if Distance <= Radius then
-                        InsertTarget(Enemy, EnemyRoot, Distance, Enemy:FindFirstChild("Head"))
-                    end
-                end
-            end
+            pcall(ScanOne, Children[Index])
         end
 
         LastScan = tick()
@@ -325,6 +348,13 @@ return function(Context)
         if not Cam then
             return false
         end
+        -- While CameraType is Custom the default camera script rewrites CFrame
+        -- every frame, so the aim would fight the player and never hold.
+        if Cam.CameraType ~= Enum.CameraType.Scriptable then
+            pcall(function()
+                Cam.CameraType = Enum.CameraType.Scriptable
+            end)
+        end
         Cam.CFrame = CFrame.lookAt(Cam.CFrame.Position, AimAt)
         return true
     end
@@ -341,10 +371,14 @@ return function(Context)
         end
 
         local AimAt = Target.Head and Target.Head.Position or Target.Root.Position
-        local Ok = pcall(AimCamera, AimAt)
+        -- pcall only reports whether the call raised, not what it returned, so
+        -- bind the result: previously the label said "locked" even when the
+        -- camera was unavailable and nothing moved.
+        local Ok, Moved = pcall(AimCamera, AimAt)
+        local Locked = Ok and Moved == true
 
-        AimStatus.Text = Ok and ("locked: " .. Target.Model.Name) or "camera unavailable"
-        AimStatus.TextColor3 = Ok and Color3.fromRGB(120, 190, 140) or Colors.Muted
+        AimStatus.Text = Locked and ("locked: " .. Target.Model.Name) or "camera unavailable"
+        AimStatus.TextColor3 = Locked and Color3.fromRGB(120, 190, 140) or Colors.Muted
         PaintAim(AimAssist)
     end)
 
@@ -474,5 +508,14 @@ return function(Context)
         AimAssist = false
         Triggerbot = false
         Kills, Swings = 0, 0
+
+        -- Hand the camera back, otherwise the player is left locked in
+        -- Scriptable mode with no camera control after the window closes.
+        pcall(function()
+            local Cam = Workspace.CurrentCamera or Camera
+            if Cam and Cam.CameraType == Enum.CameraType.Scriptable then
+                Cam.CameraType = Enum.CameraType.Custom
+            end
+        end)
     end)
 end

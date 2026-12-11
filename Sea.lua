@@ -55,10 +55,20 @@ return function(Context)
         return PLACE_SEA[game.PlaceId]
     end
 
+    -- Roblox raises when you read a property an Instance does not have, so a
+    -- child found by name is never trusted to be a ValueBase. Blox Fruits has
+    -- retyped these folders before; guard instead of crashing.
+    local function ReadNumberValue(Container, ChildName)
+        local Child = Container and Container:FindFirstChild(ChildName)
+        if Child and Child:IsA("ValueBase") then
+            return tonumber(Child.Value)
+        end
+        return nil
+    end
+
     local function GetLevel()
         local Data = LocalPlayer:FindFirstChild("Data")
-        local Level = Data and Data:FindFirstChild("Level")
-        return Level and tonumber(Level.Value) or nil
+        return ReadNumberValue(Data, "Level")
     end
 
     -- ---------------------------------------------------------------- summary

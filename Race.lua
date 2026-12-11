@@ -188,7 +188,8 @@ return function(Context)
         end
 
         local Level = Data:FindFirstChild("Level")
-        local LevelValue = Level and tonumber(Level.Value) or nil
+        -- Same rule as elsewhere: never read .Value off an unverified child.
+        local LevelValue = (Level and Level:IsA("ValueBase")) and tonumber(Level.Value) or nil
 
         local RaceValue = nil
         local Children = Data:GetChildren()
@@ -201,6 +202,10 @@ return function(Context)
         end
 
         if not RaceValue then
+            return nil, LevelValue
+        end
+
+        if not (RaceValue:IsA("ValueBase") or RaceValue:IsA("StringValue")) then
             return nil, LevelValue
         end
 
