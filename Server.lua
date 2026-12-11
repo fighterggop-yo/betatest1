@@ -75,7 +75,10 @@ return function(Context)
             TextSize = 9.5,
             Font = Enum.Font.GothamMedium,
             TextXAlignment = Enum.TextXAlignment.Left,
-            TextTruncate = Enum.TextTruncate.AtMiddle,
+            -- Enum.TextTruncate has no AtMiddle. Its only members are None,
+            -- AtEnd and SplitWord; indexing any other name makes Roblox raise
+            -- instead of returning nil, and that aborts the whole boot.
+            TextTruncate = Enum.TextTruncate.AtEnd,
         }, Info)
     end
 
